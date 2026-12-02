@@ -10,10 +10,10 @@
 /* VOICE work
    IDEA a Control Center module: one capsule level per session, pinned to the screen's corner
    PICTURE the capsules; height is ctx, colour is status
-   COLOUR the system's own frosted material and label colours; yellow asleep, orange working, green your turn
+   COLOUR the system's own frosted material and label colours; yellow asleep, blue working, turquoise your turn
    TYPE San Francisco, 11 and 13 as in macOS menus
    LAYOUT fixed 248px box; hovering slides the named list out below the capsules, which never move */
-:root{color-scheme:light dark;--bg:light-dark(#f3f3f5,#26272a);--ink:light-dark(rgb(0 0 0/.88),rgb(255 255 255/.92));--dim:light-dark(rgb(0 0 0/.62),rgb(255 255 255/.64));--hair:light-dark(rgb(0 0 0/.1),rgb(255 255 255/.12));--hi:light-dark(rgb(0 0 0/.07),rgb(255 255 255/.12));--sleep:light-dark(#f5c400,#ffd60a);--work:light-dark(#ff7a00,#ff8419);--done:light-dark(#28b84c,#30d158)}
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f5,#26272a);--ink:light-dark(rgb(0 0 0/.88),rgb(255 255 255/.92));--dim:light-dark(rgb(0 0 0/.62),rgb(255 255 255/.64));--hair:light-dark(rgb(0 0 0/.1),rgb(255 255 255/.12));--hi:light-dark(rgb(0 0 0/.07),rgb(255 255 255/.12));--sleep:light-dark(#f5c400,#ffd60a);--work:light-dark(#0b6fd6,#3d9bff);--done:light-dark(#1fb89a,#3fd6b4)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -300,7 +300,7 @@ function icon() {
   const c = document.createElement("canvas"); c.width = c.height = 256;
   const g = c.getContext("2d");
   g.fillStyle = "#17191c"; g.beginPath(); g.roundRect(12, 12, 232, 232, 52); g.fill();
-  ["#e8c93f", "#ff8426", "#3fcf70"].forEach((k, i) => { g.fillStyle = k; g.beginPath(); g.roundRect(44 + i * 60, 72, 48, 112, 12); g.fill(); });
+  ["#e8c93f", "#3d9bff", "#3fd6b4"].forEach((k, i) => { g.fillStyle = k; g.beginPath(); g.roundRect(44 + i * 60, 72, 48, 112, 12); g.fill(); });
   return c.toDataURL("image/png");
 }
 

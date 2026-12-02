@@ -9,7 +9,7 @@ Aynı anda 5-10 terminalde Claude Code çalıştırınca hangisinin bittiğini, 
 ## Ne gösteriyor?
 
 - **Her oturum için bir kapsül:** doluluğu context kullanımı (%), rengi durum.
-  - 🟠 **Çalışıyor:** Claude bir iş yapıyor
+  - 🔵 **Çalışıyor:** Claude bir iş yapıyor
   - 🟢 **Bitti / Soru var:** sıra sende (soru varsa kapsül yanıp söner)
   - 🟡 **Uyuyor:** 30 dakikadır dokunulmamış
 - **Üstüne gelince** kapsüllerin altında proje adlarıyla bir liste açılıyor.
