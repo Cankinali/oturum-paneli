@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Oturum Paneli — vitrin</title>
+<style>
+html,body{margin:0;height:100%}
+body{display:flex;align-items:flex-start;justify-content:center;gap:28px;padding:36px 40px;box-sizing:border-box;
+  font:600 13px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#fff;
+  background:radial-gradient(1200px 700px at 15% 10%,#5b6cff 0,transparent 60%),radial-gradient(900px 600px at 90% 90%,#ff7a59 0,transparent 55%),linear-gradient(135deg,#20243a,#3a2a4a)}
+body.dark{background:radial-gradient(1200px 700px at 15% 10%,#2b3580 0,transparent 60%),radial-gradient(900px 600px at 90% 90%,#7a2f3a 0,transparent 55%),linear-gradient(135deg,#0d0f18,#1d1526)}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;align-items:center}
+figcaption{opacity:.85;letter-spacing:.2px;text-shadow:0 1px 2px rgb(0 0 0/.4)}
+iframe{width:248px;height:150px;border:0;border-radius:12px;box-shadow:0 18px 50px rgb(0 0 0/.35),0 0 0 .5px rgb(0 0 0/.25)}
+</style></head><body>
+<script>
+// ?shots=light-closed,light-open,dark-closed,dark-open  (&bg=dark)
+const q = new URLSearchParams(location.search);
+if (q.get("bg") === "dark") document.body.classList.add("dark");
+const label = { closed: "Kapalı", open: "Üstüne gelince" };
+for (const s of (q.get("shots") || "light-closed,light-open,dark-closed,dark-open").split(",")) {
+  const [theme, state] = s.split("-");
+  const f = document.createElement("figure"), i = document.createElement("iframe");
+  i.src = `../index.html?demo&theme=${theme}${state === "open" ? "&open" : ""}`;
+  const c = document.createElement("figcaption");
+  c.textContent = (theme === "dark" ? "Koyu" : "Açık") + " · " + label[state];
+  f.append(i); if (!q.has("nocap")) f.append(c); document.body.append(f);
+}
+// iframe boyu paneli takip etsin (aynı köken: yerel sunucudan açılmalı)
+setInterval(() => document.querySelectorAll("iframe").forEach(i => {
+  const p = i.contentDocument?.getElementById("panel"); if (p && p.style.height) i.style.height = p.style.height;
+}), 100);
+</script>
+</body></html>
