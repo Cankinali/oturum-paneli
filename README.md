@@ -17,6 +17,8 @@ Aynı anda 5-10 terminalde Claude Code çalıştırınca hangisinin bittiğini, 
 - **Bir oturuma tıklayınca** o oturumun Terminal sekmesi öne geliyor.
 - **Claude limitleri:** 5 saatlik ve haftalık kullanım, ne zaman sıfırlanacağı; %90'ı geçen limit kırmızı yazılır.
 - **Codex limitleri:** Codex CLI da kullanıyorsan son modeli, efor seviyesini ve limitlerini de gösteriyor.
+- **Gizle / göster:** `⌃⌥O` kısayolu ya da menü çubuğundaki simge. Panel açıkken altta "Paneli gizle" düğmesi de var.
+- **Sol ya da sağ köşe:** üstteki tutamaçtan sürükleyip bırak; panel en yakın üst köşeye oturur ve orada kalır (menü çubuğundan da seçilebilir).
 - Açık / koyu tema sistemi takip ediyor; tüm masaüstlerinde ve tam ekranda görünür kalıyor.
 
 | Açık tema | Koyu tema |
@@ -30,7 +32,7 @@ Tamamı tek bir HTML dosyası ([`index.html`](index.html)), sunucu ya da veritab
 | Kaynak | Ne için |
 | --- | --- |
 | `~/.claude/sessions/*.json` | Claude Code'un açık oturum kayıtları: klasör, durum, pid |
-| `ps -axo pid=,tty=` | Hangi oturum hâlâ yaşıyor ve hangi Terminal sekmesinde |
+| `ps -axo pid=,tty=,lstart=` | Hangi oturum hâlâ yaşıyor (pid + başlangıç zamanı) ve hangi Terminal sekmesinde |
 | `~/.claude/session-widget/*.json` | Statusline'ın bıraktığı ctx yüzdesi ve limitler |
 | `~/.codex/sessions/**/rollout*.jsonl` | (isteğe bağlı) Codex model, efor ve limitleri |
 
@@ -58,7 +60,7 @@ Context yüzdesi ve limitler oturum dosyalarında yok; Claude Code bunları yaln
 3. **Paneli uygulama olarak kur.** Claude Code'a şunu söyle:
    > `~/oturum-paneli/index.html` dosyasını artifact olarak yayınla.
 
-   Çıkan artifact'ı Claude masaüstü uygulamasında aç, **Uygulama olarak yükle**'ye bas ve istenen izinleri (tam erişim + üstte durma) onayla. İzin ekranı da panelin kendisi gibi köşede açılır:
+   Çıkan artifact'ı Claude masaüstü uygulamasında aç, **Uygulama olarak yükle**'ye bas ve istenen izinleri (tam erişim, üstte durma, kısayol, menü çubuğu) onayla. Kısayol ve menü çubuğu isteğe bağlı; vermezsen panel yine çalışır, sadece gizleme düğmesi çıkmaz. İzin ekranı da panelin kendisi gibi köşede açılır:
 
    ![İzin ekranı](screenshots/setup.png)
 
@@ -69,7 +71,7 @@ Context yüzdesi ve limitler oturum dosyalarında yok; Claude Code bunları yaln
 Panel demo veriyle tarayıcıda da açılıyor; gerçek dosyalara dokunmaz:
 
 ```bash
-cd oturum-paneli && python3 -m http.server 8000
+cd oturum-paneli && python3 -m http.server 8000 --bind 127.0.0.1
 # http://localhost:8000/index.html?demo
 # http://localhost:8000/index.html?demo&theme=dark&open
 # http://localhost:8000/index.html?demo=izin   (izin ekranı)
@@ -87,6 +89,7 @@ const POLL_MS = 2000;   // yenileme aralığı
 const CODEX_MS = 20000; // Codex kayıtlarının okunma aralığı
 const FULL_CTX = 92;    // ctx bunu geçince kapsül kırmızı
 const HOT_LIMIT = 90;   // 5h / 7d kullanımı bunu geçince yazı kırmızı
+const KEY = "Control+Alt+O"; // gizle / göster kısayolu
 ```
 
 ## Notlar

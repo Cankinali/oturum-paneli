@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 PORT=8765
-python3 -m http.server $PORT >/dev/null 2>&1 & SRV=$!
+python3 -m http.server $PORT --bind 127.0.0.1 >/dev/null 2>&1 & SRV=$!
 trap 'kill $SRV' EXIT
 sleep 1
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

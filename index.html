@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Oturum Paneli</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "overlay"]}</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "overlay", "shortcuts", "menu-bar"]}</script>
 <style>
 /* VOICE work
    IDEA a Control Center module: one capsule level per session, pinned to the screen's corner
@@ -60,15 +60,26 @@ button:focus-visible{outline:2px solid #0a84ff;outline-offset:-2px;border-radius
 .setup #msg{padding:12px 4px 8px;text-align:center;line-height:1.4;color:var(--dim)}
 .setup #msg b{display:block;color:var(--ink);font-size:13px;margin-bottom:3px}
 .setup #limits{display:none}
+#act:disabled{opacity:.5}
+#panel{position:relative}
+#grip{position:absolute;top:0;left:50%;transform:translateX(-50%);width:72px;height:10px;display:flex;align-items:center;justify-content:center;cursor:grab;opacity:0;transition:opacity .16s;touch-action:none;z-index:1}
+#grip::before{content:"";width:36px;height:4px;border-radius:2px;background:var(--dim);opacity:.5}
+.open #grip,.dragging #grip{opacity:1}
+.dragging,.dragging *{cursor:grabbing!important}
+.setup #grip{display:none}
+#tools{display:flex;justify-content:space-between;align-items:center;padding:4px 0 0 2px;height:30px;font-size:11px;color:var(--dim)}
+#tools button{padding:3px 8px;border-radius:6px;font-size:12px;font-weight:500;color:var(--ink)}
+#tools button:hover{background:var(--hi)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.ask .tube,.ask .dot{animation:none;box-shadow:0 0 0 2px var(--ink)}}
 </style>
 </head>
 <body>
 <script>document.body.classList.add("solid");</script>
 <div id="panel">
+  <div id="grip" title="Sürükle: sol üst / sağ üst köşe" hidden></div>
   <div id="bars"></div>
   <div id="msg" hidden></div>
-  <div id="list"><div id="items"></div></div>
+  <div id="list"><div id="items"></div><div id="tools" hidden><button id="hide" type="button">Paneli gizle</button><span id="keyhint"></span></div></div>
   <div id="limits"></div>
   <div id="codex" hidden></div>
 </div>
@@ -80,9 +91,10 @@ const CODEX_MS = 20000; // Codex kayıtları daha seyrek okunur
 const WIDTH = 248;
 const FULL_CTX = 92;   // ctx bunu geçince kapsül kırmızı
 const HOT_LIMIT = 90;  // 5h / 7d kullanımı bunu geçince yazı kırmızı
+const KEY = "Control+Alt+O", KEY_TEXT = "⌃⌥O";  // paneli gizle / göster
 
 // Salt okunur: oturum dosyaları, hangi pid'ler yaşıyor, statusline'ın bıraktığı ctx/limit kayıtları
-const CMD = String.raw`cd "$HOME/.claude" || exit 1; for f in sessions/*.json; do cat "$f"; echo; done; echo @@; ps -axo pid=,tty=; echo @@; for f in session-widget/*.json; do cat "$f"; echo; done`;
+const CMD = String.raw`cd "$HOME/.claude" || exit 1; for f in sessions/*.json; do cat "$f"; echo; done; echo @@; LC_ALL=C TZ=UTC ps -axo pid=,tty=,lstart=; echo @@; for f in session-widget/*.json; do cat "$f"; echo; done`;
 
 // Codex: son 4 kaydın limitleri; en yeni kaydın modeli ve efor seviyesi (yoksa çıktı boş)
 const CODEX = String.raw`ls -t "$HOME"/.codex/sessions/*/*/*/rollout*.jsonl 2>/dev/null | head -4 | while IFS= read -r f; do echo "@@"; grep '"type":"turn_context"' "$f" | tail -1 | grep -oE '"(model|effort)":"[^"]*"'; grep '"type":"token_count"' "$f" | grep -o '"rate_limits":{.*' | tail -1; done; true`;
@@ -188,13 +200,15 @@ function renderCodex() {
 let shown = "", note = "", noteUntil = 0;
 function render(out) {
   const [a = "", b = "", c = ""] = out.split(/^@@$/m);
-  const alive = new Map(b.trim().split("\n").map(l => l.trim().split(/\s+/)).map(([p, t]) => [Number(p), t]));
-  const recs = parse(c), byId = new Map(recs.map(r => [r.id, r]));
-  const all = parse(a).filter(s => s.kind === "interactive" && s.sessionId && s.cwd && alive.has(s.pid))
+  const alive = new Map(b.trim().split("\n").map(l => l.trim().split(/\s+/)).map(([p, t, ...when]) => [Number(p), { tty: t, start: when.join(" ") }]));
+  // Çöken oturumun kaydı kalabilir ve pid başka sürece verilebilir: başlangıç zamanı da tutmalı
+  const live = s => { const x = alive.get(s.pid); return !!x && (!s.procStart || String(s.procStart).trim().split(/\s+/).join(" ") === x.start); };
+  const recs = parse(c).filter(r => r && typeof r === "object"), byId = new Map(recs.map(r => [r.id, r]));
+  const all = parse(a).filter(s => s && s.kind === "interactive" && s.sessionId && typeof s.cwd === "string" && live(s))
     .sort((x, y) => x.startedAt - y.startedAt);
   const model = all.map(s => {
     const ctx = byId.get(s.sessionId)?.ctx;
-    return { tty: alive.get(s.pid) || "", st: status(s), name: title(s, all), ctx: typeof ctx === "number" ? Math.round(ctx) : null, full: typeof ctx === "number" && ctx > FULL_CTX };
+    return { tty: alive.get(s.pid)?.tty || "", st: status(s), name: title(s, all), ctx: typeof ctx === "number" ? Math.round(ctx) : null, full: typeof ctx === "number" && ctx > FULL_CTX };
   });
   if (JSON.stringify(model) !== shown) {
     shown = JSON.stringify(model);
@@ -233,9 +247,18 @@ function say(text) {
 // Pencere, içeriğin boyunu alır ve sağ üst köşede çakılı kalır; boy değişimi kısa bir eğriyle akar
 let desktop, ready = false, curH = 0, goal = "", run_ = 0;
 const natural = () => (document.body.classList.contains("framed") ? 28 : 0) + $("bars").offsetHeight + $("msg").offsetHeight + $("limits").offsetHeight + $("codex").offsetHeight
-  + (openSince ? $("items").offsetHeight + 6 : 0);
+  + (openSince ? $("items").offsetHeight + $("tools").offsetHeight + 6 : 0);
+
+// Köşe: tutamaçla sürüklenip bırakılınca sol üst ya da sağ üst; hatırlanır
+let corner = "top_right", drag = null;
+try { if (localStorage.getItem("corner") === "top_left") corner = "top_left"; } catch {}
+function setCorner(c) {
+  corner = c;
+  try { localStorage.setItem("corner", c); } catch {}
+  goal = ""; fit(); updateTray();
+}
 async function fit() {
-  if (!ready) return;
+  if (!ready || drag) return;
   const to = Math.ceil(natural()), key = [to, screen.width, screen.height].join();
   if (key === goal) return;
   goal = key;
@@ -245,7 +268,7 @@ async function fit() {
     const k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1;
     curH = Math.round(from + (to - from) * (1 - (1 - k) ** 3));
     if (desktop.window) {
-      try { await within(desktop.window.place({ anchor: "top_right", margin: 8, width: WIDTH, height: curH }), 1500); }
+      try { await within(desktop.window.place({ anchor: corner, margin: 8, width: WIDTH, height: curH }), 1500); }
       catch (e) { if (id === run_) goal = ""; console.error(e); return; }
     } else $("panel").style.height = curH + "px";
     if (k === 1 || id !== run_) return;
@@ -294,6 +317,7 @@ function bindInput() {
   });
   panel.addEventListener("pointerenter", () => hover(true));
   if (!desktop.screen) { panel.addEventListener("pointerleave", () => { if (!query.has("open")) hover(false); }); return; }
+  bindGrip();
   // Pencere odakta değilken ve boyut değişirken de doğru kalsın diye imleci ekrandan izler
   (async () => {
     for (;;) {
@@ -311,6 +335,77 @@ function bindInput() {
     const b = document.elementFromPoint(mouse.x, mouse.y)?.closest("[data-tty]");
     if (b) openTab(b.dataset.tty);
   });
+}
+
+function bindGrip() {
+  const grip = $("grip");
+  grip.hidden = false;
+  grip.addEventListener("pointerdown", async e => {
+    if (e.button !== 0 || drag) return;
+    e.preventDefault(); e.stopPropagation();
+    grip.setPointerCapture?.(e.pointerId);
+    const d = drag = {};
+    try {
+      const [p, r] = await within(Promise.all([desktop.screen.getCursorScreenPoint(), desktop.window.getBounds()]), 1000);
+      d.dx = p.x - r.x; d.y = r.y;
+    } catch { if (drag === d) drag = null; return; }
+    if (drag !== d) return;  // bu arada bırakıldı
+    document.body.classList.add("dragging");
+    // Pencere imleci yatayda izler; dikeyde yerinde kalır
+    while (drag === d) {
+      try {
+        const q = await within(desktop.screen.getCursorScreenPoint(), 1000);
+        if (drag === d) await within(desktop.window.setBounds({ x: Math.round(q.x - d.dx), y: d.y }), 1000);
+      } catch {}
+      await new Promise(f => setTimeout(f, 16));
+    }
+  });
+  const drop = async () => {
+    if (!drag) return;
+    drag = null;
+    document.body.classList.remove("dragging");
+    try {
+      const [p, ds] = await within(Promise.all([desktop.screen.getCursorScreenPoint(), desktop.screen.getAllDisplays()]), 1000);
+      const inside = b => p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
+      const w = (ds.find(x => inside(x.bounds)) || ds[0]).workArea;
+      setCorner(p.x < w.x + w.width / 2 ? "top_left" : "top_right");
+    } catch { goal = ""; fit(); }
+  };
+  grip.addEventListener("pointerup", drop);
+  grip.addEventListener("lostpointercapture", drop);
+}
+
+// Gizle / göster: menü çubuğu simgesi ve kısayol. Geri açacak yol yoksa gizle düğmesi de çıkmaz.
+let hiddenNow = false, trayOn = false, keyOn = false;
+async function toggle() {
+  if (!desktop.window) return;
+  hiddenNow = !hiddenNow;
+  try { await (hiddenNow ? desktop.window.hide() : desktop.window.show()); } catch (e) { console.error(e); }
+  if (!hiddenNow) { goal = ""; fit(); }
+  updateTray();
+}
+function trayIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 36;
+  const g = c.getContext("2d");
+  [[5, 16], [15, 8], [25, 12]].forEach(([x, y]) => { g.beginPath(); g.roundRect(x, y, 7, 30 - y, 3.5); g.fill(); });
+  return c.toDataURL("image/png");
+}
+function updateTray() {
+  if (!trayOn) return;
+  desktop.tray.set({ icon: trayIcon(), toolTip: "Gizle / göster: " + KEY_TEXT, menu: [
+    { label: hiddenNow ? "Paneli göster" : "Paneli gizle", click: () => toggle() },
+    { type: "separator" },
+    { label: "Sol üst köşe", type: "radio", checked: corner === "top_left", click: () => setCorner("top_left") },
+    { label: "Sağ üst köşe", type: "radio", checked: corner === "top_right", click: () => setCorner("top_right") },
+  ] }).catch(console.error);
+}
+async function extras() {
+  const s = await within(desktop.permissions.state(), 5000).catch(() => ({}));
+  if (s["menu-bar"] === "granted") { trayOn = true; updateTray(); }
+  if (s.shortcuts === "granted") keyOn = await desktop.globalShortcut.register(KEY, () => toggle()).catch(() => false);
+  $("tools").hidden = !(trayOn || keyOn);
+  $("keyhint").textContent = keyOn ? KEY_TEXT : "menü çubuğundan aç";
+  $("hide").onclick = () => toggle();
 }
 
 function icon() {
@@ -378,6 +473,8 @@ async function run() {
   } else message("");
   ready = true;
   bindInput();
+  if (desktop.window) extras().catch(console.error);
+  if (query.has("demo")) { $("tools").hidden = false; $("keyhint").textContent = KEY_TEXT; $("grip").hidden = false; }
   if (query.has("open")) hover(true);
   if (warn) say(warn);
   for (;;) {
@@ -408,12 +505,15 @@ async function setup(text, label, action) {
   const m = $("msg");
   m.hidden = false;
   m.prepend(el("b", "", "Oturum Paneli"), text);
+  const act = $("act");
   if (desktop.window && !document.body.classList.contains("framed")) {
+    if (act) act.disabled = true;  // pencere ayarı bitmeden ikinci bir ayar gönderilmesin
     const r = await within(desktop.window.setOptions({
       titleBarStyle: "hidden", vibrancy: "popover", visualEffectState: "active", hasShadow: true, roundedCorners: true,
       resizable: false, maximizable: false, minimizable: false, fullscreenable: false, minWidth: 160, minHeight: 60,
     }), 8000).catch(console.error);
     if (r?.reloading) return;
+    if (act) act.disabled = false;
     document.body.classList.add("framed");
     if (r?.applied === "now") document.body.classList.remove("solid");
   }
@@ -430,18 +530,24 @@ async function start() {
     return message("Panel yalnızca masaüstü uygulaması olarak çalışır; Claude masaüstü uygulamasından yüklenebilir. Denemek için: index.html?demo");
   }
   desktop.app?.dock.setIcon(icon()).catch(console.error);
-  const need = ["full-access", "overlay"];
+  const need = ["full-access", "overlay", "shortcuts", "menu-bar"];
+  let waits = 0;
+  const retry = e => { console.error(e); check(); };
   const check = async () => {
     const s = await within(desktop.permissions.state(), 5000).catch(() => null);
     if (!s) { message("İzin durumu okunamadı, yeniden deneniyor…"); return setTimeout(check, 3000); }
-    if (s["full-access"] === "granted" && s.overlay !== "prompt") return run();
-    if (s["full-access"] === "denied")
-      return setup("Oturum dosyalarını okumak için tam erişim izni gerekiyor.", "İzinleri aç", () => desktop.permissions.manage().then(check, e => message(e.message)));
-    if (s["full-access"] === "unavailable") {
+    const fa = s["full-access"], ov = s.overlay;
+    if (fa === "granted" && ov === "granted") return run();
+    if (fa === "denied" || ov === "denied")
+      return setup(fa === "denied" ? "Oturum dosyalarını okumak için tam erişim izni gerekiyor." : "Ekranın köşesinde üstte durabilmek için pencere izni gerekiyor.",
+        "İzinleri aç", () => desktop.permissions.manage().then(check, retry));
+    // Overlay sistemde kapalıysa sonsuza dek beklemesin: birkaç denemeden sonra pencere ayarsız çalışır
+    if (fa === "granted" && ov === "unavailable" && ++waits > 3) return run();
+    if (fa === "unavailable" || ov === "unavailable") {
       message("İzin durumu bekleniyor…");
       return setTimeout(check, 3000);
     }
-    setup("Açık Claude oturumlarını okumak ve ekranın köşesinde durmak için izin gerekiyor.", "İzin ver", () => desktop.permissions.request(need).then(check, e => message(e.message)));
+    setup("Açık Claude oturumlarını okumak ve ekranın köşesinde durmak için izin gerekiyor.", "İzin ver", () => desktop.permissions.request(need).then(check, retry));
   };
   await check();
 }
