@@ -13,4 +13,5 @@ shot() { "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device
 shot overview   1240,480 "shots=light-closed,light-open,dark-closed,dark-open"
 shot light      420,480  "shots=light-open&nocap"
 shot dark       420,480  "shots=dark-open&nocap&bg=dark"
+shot setup     720,260  "shots=light-izin,dark-izin&nocap"
 shot compact    720,200  "shots=light-closed,dark-closed&nocap"

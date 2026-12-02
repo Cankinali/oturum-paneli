@@ -12,9 +12,10 @@ Aynı anda 5-10 terminalde Claude Code çalıştırınca hangisinin bittiğini, 
   - 🔵 **Çalışıyor:** Claude bir iş yapıyor
   - 🟢 **Bitti / Soru var:** sıra sende (soru varsa kapsül yanıp söner)
   - 🟡 **Uyuyor:** 30 dakikadır dokunulmamış
+  - 🔴 **Context %92'yi geçti:** kapsül kırmızıya döner, sıkıştırma ya da yeni oturum zamanı
 - **Üstüne gelince** kapsüllerin altında proje adlarıyla bir liste açılıyor.
 - **Bir oturuma tıklayınca** o oturumun Terminal sekmesi öne geliyor.
-- **Claude limitleri:** 5 saatlik ve haftalık kullanım, ne zaman sıfırlanacağı.
+- **Claude limitleri:** 5 saatlik ve haftalık kullanım, ne zaman sıfırlanacağı; %90'ı geçen limit kırmızı yazılır.
 - **Codex limitleri:** Codex CLI da kullanıyorsan son modeli, efor seviyesini ve limitlerini de gösteriyor.
 - Açık / koyu tema sistemi takip ediyor; tüm masaüstlerinde ve tam ekranda görünür kalıyor.
 
@@ -57,7 +58,9 @@ Context yüzdesi ve limitler oturum dosyalarında yok; Claude Code bunları yaln
 3. **Paneli uygulama olarak kur.** Claude Code'a şunu söyle:
    > `~/oturum-paneli/index.html` dosyasını artifact olarak yayınla.
 
-   Çıkan artifact'ı Claude masaüstü uygulamasında aç, **Uygulama olarak yükle**'ye bas ve istenen izinleri (tam erişim + üstte durma) onayla.
+   Çıkan artifact'ı Claude masaüstü uygulamasında aç, **Uygulama olarak yükle**'ye bas ve istenen izinleri (tam erişim + üstte durma) onayla. İzin ekranı da panelin kendisi gibi köşede açılır:
+
+   ![İzin ekranı](screenshots/setup.png)
 
 4. Bir oturuma tıklayınca Terminal sekmesinin öne gelmesi için ilk seferde macOS **Otomasyon > Terminal** izni ister.
 
@@ -69,6 +72,7 @@ Panel demo veriyle tarayıcıda da açılıyor; gerçek dosyalara dokunmaz:
 cd oturum-paneli && python3 -m http.server 8000
 # http://localhost:8000/index.html?demo
 # http://localhost:8000/index.html?demo&theme=dark&open
+# http://localhost:8000/index.html?demo=izin   (izin ekranı)
 ```
 
 Ekran görüntüleri de bu demodan üretiliyor: `./docs/screenshots.sh`
@@ -81,6 +85,8 @@ Ekran görüntüleri de bu demodan üretiliyor: `./docs/screenshots.sh`
 const SLEEP_MIN = 30;   // biten oturum kaç dakika sonra "uyuyor" sayılır
 const POLL_MS = 2000;   // yenileme aralığı
 const CODEX_MS = 20000; // Codex kayıtlarının okunma aralığı
+const FULL_CTX = 92;    // ctx bunu geçince kapsül kırmızı
+const HOT_LIMIT = 90;   // 5h / 7d kullanımı bunu geçince yazı kırmızı
 ```
 
 ## Notlar

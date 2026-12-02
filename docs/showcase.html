@@ -14,11 +14,11 @@ iframe{width:248px;height:150px;border:0;border-radius:12px;box-shadow:0 18px 50
 // ?shots=light-closed,light-open,dark-closed,dark-open  (&bg=dark)
 const q = new URLSearchParams(location.search);
 if (q.get("bg") === "dark") document.body.classList.add("dark");
-const label = { closed: "Kapalı", open: "Üstüne gelince" };
+const label = { closed: "Kapalı", open: "Üstüne gelince", izin: "İlk açılış (izin)" };
 for (const s of (q.get("shots") || "light-closed,light-open,dark-closed,dark-open").split(",")) {
   const [theme, state] = s.split("-");
   const f = document.createElement("figure"), i = document.createElement("iframe");
-  i.src = `../index.html?demo&theme=${theme}${state === "open" ? "&open" : ""}`;
+  i.src = `../index.html?demo${state === "izin" ? "=izin" : ""}&theme=${theme}${state === "open" ? "&open" : ""}`;
   const c = document.createElement("figcaption");
   c.textContent = (theme === "dark" ? "Koyu" : "Açık") + " · " + label[state];
   f.append(i); if (!q.has("nocap")) f.append(c); document.body.append(f);
