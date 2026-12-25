@@ -32,7 +32,7 @@ Tamamı tek bir HTML dosyası ([`index.html`](index.html)), sunucu ya da veritab
 | Kaynak | Ne için |
 | --- | --- |
 | `~/.claude/sessions/*.json` | Claude Code'un açık oturum kayıtları: klasör, durum, pid |
-| `ps -axo pid=,tty=,lstart=` | Hangi oturum hâlâ yaşıyor (pid + başlangıç zamanı) ve hangi Terminal sekmesinde |
+| `ps -o pid=,tty=,lstart= -p …` | Hangi oturum hâlâ yaşıyor (pid + başlangıç zamanı) ve hangi Terminal sekmesinde |
 | `~/.claude/session-widget/*.json` | Statusline'ın bıraktığı ctx yüzdesi ve limitler |
 | `~/.codex/sessions/**/rollout*.jsonl` | (isteğe bağlı) Codex model, efor ve limitleri |
 
@@ -86,7 +86,8 @@ Ekran görüntüleri de bu demodan üretiliyor: `./docs/screenshots.sh`
 ```js
 const SLEEP_MIN = 30;   // biten oturum kaç dakika sonra "uyuyor" sayılır
 const POLL_MS = 2000;   // yenileme aralığı
-const CODEX_MS = 20000; // Codex kayıtlarının okunma aralığı
+const HIDDEN_MS = 30000; // panel gizliyken yenileme aralığı
+const CODEX_MS = 60000; // Codex kayıtlarının okunma aralığı
 const FULL_CTX = 92;    // ctx bunu geçince kapsül kırmızı
 const HOT_LIMIT = 90;   // 5h / 7d kullanımı bunu geçince yazı kırmızı
 const KEY = "Control+Alt+O"; // gizle / göster kısayolu

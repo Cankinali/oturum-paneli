@@ -87,14 +87,16 @@ button:focus-visible{outline:2px solid #0a84ff;outline-offset:-2px;border-radius
 // Ayarlar
 const SLEEP_MIN = 30;   // biten oturum kaç dakika sonra "uyuyor" (sarı) sayılır
 const POLL_MS = 2000;   // yenileme aralığı
-const CODEX_MS = 20000; // Codex kayıtları daha seyrek okunur
+const HIDDEN_MS = 30000; // panel gizliyken yenileme aralığı
+const CODEX_MS = 60000; // Codex kayıtları daha seyrek okunur
 const WIDTH = 248;
 const FULL_CTX = 92;   // ctx bunu geçince kapsül kırmızı
 const HOT_LIMIT = 90;  // 5h / 7d kullanımı bunu geçince yazı kırmızı
 const KEY = "Control+Alt+O", KEY_TEXT = "⌃⌥O";  // paneli gizle / göster
 
 // Salt okunur: oturum dosyaları, hangi pid'ler yaşıyor, statusline'ın bıraktığı ctx/limit kayıtları
-const CMD = String.raw`cd "$HOME/.claude" || exit 1; for f in sessions/*.json; do cat "$f"; echo; done; echo @@; LC_ALL=C TZ=UTC ps -axo pid=,tty=,lstart=; echo @@; for f in session-widget/*.json; do cat "$f"; echo; done`;
+// Döngüde az süreç açılır: dosyalar tek grep ile, ps yalnızca oturum pid'leriyle
+const CMD = String.raw`cd "$HOME/.claude" || exit 1; p=; for f in sessions/*.json; do f=${"$"}{f##*/}; p=$p,${"$"}{f%.json}; done; grep -hs "" sessions/*.json; echo @@; LC_ALL=C TZ=UTC ps -o pid=,tty=,lstart= -p "${"$"}{p#,}" 2>/dev/null; echo @@; grep -hs "" session-widget/*.json; true`;
 
 // Codex: son 4 kaydın limitleri; en yeni kaydın modeli ve efor seviyesi (yoksa çıktı boş)
 const CODEX = String.raw`ls -t "$HOME"/.codex/sessions/*/*/*/rollout*.jsonl 2>/dev/null | head -4 | while IFS= read -r f; do echo "@@"; grep '"type":"turn_context"' "$f" | tail -1 | grep -oE '"(model|effort)":"[^"]*"'; grep '"type":"token_count"' "$f" | grep -o '"rate_limits":{.*' | tail -1; done; true`;
@@ -127,6 +129,7 @@ const parse = t => t.split("\n").flatMap(l => { try { return l.trim() ? [JSON.pa
 
 function message(text, label, action) {
   const m = $("msg");
+  if (!label && m.hidden === !text && m.textContent === (text || "")) return;
   m.hidden = !text;
   m.textContent = text || "";
   if (label) {
@@ -174,6 +177,12 @@ const part = (label, l, day) => {
   return s;
 };
 
+// İçerik aynıysa DOM'a dokunma: gereksiz yeniden çizim olmasın
+const put = (box, ...nodes) => {
+  const t = el("div", ""); t.append(...nodes);
+  if (t.innerHTML !== box.innerHTML) box.replaceChildren(...t.childNodes);
+};
+
 let codexOut = "", codexAt = 0;
 function renderCodex() {
   const files = codexOut.split(/^@@$/m).slice(1).map(t => {
@@ -195,7 +204,7 @@ function renderCodex() {
     const recs = wins.filter(w => w.window_minutes === m).map(w => ({ rl: { w: { resets_at: w.resets_at, used_percentage: w.used_percent } } }));
     use.append(i ? " | " : "", part((m >= 1440 ? Math.round(m / 1440) + "d" : Math.round(m / 60) + "h") + ": ", limit(recs, "w"), m >= 1440));
   });
-  box.replaceChildren(top, use);
+  put(box, top, use);
 }
 
 let shown = "", note = "", noteUntil = 0;
@@ -237,7 +246,7 @@ function render(out) {
     });
   }
   message(Date.now() < noteUntil ? note : model.length ? "" : "Açık Claude oturumu yok.");
-  $("limits").replaceChildren(part("5h: ", limit(recs, "five_hour"), false), " | ", part("7d: ", limit(recs, "seven_day"), true));
+  put($("limits"), part("5h: ", limit(recs, "five_hour"), false), " | ", part("7d: ", limit(recs, "seven_day"), true));
 }
 
 function say(text) {
@@ -327,7 +336,7 @@ function bindInput() {
         mouse = { x: p.x - r.x, y: p.y - r.y };
         hover(mouse.x >= 0 && mouse.y >= 0 && mouse.x < r.width && mouse.y < r.height);
       } catch { mouse = null; hover(panel.matches(":hover")); }
-      await new Promise(f => setTimeout(f, 150));
+      await new Promise(f => setTimeout(f, hiddenNow ? 1000 : openSince ? 150 : 300));  // kapalıyken pointerenter zaten anında açar
     }
   })();
   // Odakta olmayan pencerede ilk tıklama yalnızca odağı getirebilir: onu da tıklama say
@@ -377,12 +386,14 @@ function bindGrip() {
 }
 
 // Gizle / göster: menü çubuğu simgesi ve kısayol. Geri açacak yol yoksa gizle düğmesi de çıkmaz.
+let wake = () => {};
+const nap = ms => new Promise(f => { wake = f; setTimeout(f, ms); });
 let hiddenNow = false, trayOn = false, keyOn = false;
 async function toggle() {
   if (!desktop.window) return;
   hiddenNow = !hiddenNow;
   try { await (hiddenNow ? desktop.window.hide() : desktop.window.show()); } catch (e) { console.error(e); }
-  if (!hiddenNow) { goal = ""; fit(); }
+  if (!hiddenNow) { goal = ""; fit(); wake(); }
   updateTray();
 }
 function trayIcon() {
@@ -490,7 +501,7 @@ async function run() {
       renderCodex();
     } catch (e) { message("Okunamadı: " + e.message); }
     await within(fit(), 3000).catch(() => { goal = ""; });
-    await new Promise(f => setTimeout(f, POLL_MS));
+    await nap(hiddenNow ? HIDDEN_MS : POLL_MS);
   }
 }
 
