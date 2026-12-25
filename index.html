@@ -138,10 +138,11 @@ function message(text, label, action) {
 
 const base = p => p.replace(/\/+$/, "").split("/").pop() || "/";
 function title(s, all) {
-  if (s.name && s.nameSource && s.nameSource !== "derived") return s.name;
+  // Yalnızca elle verilen ad gösterilir; Claude Code'un kendi ürettiği cümle başlıkları (auto) değil
+  if (s.name && s.nameSource && !["derived", "auto"].includes(s.nameSource)) return s.name;
   const home = /^\/Users\/[^/]+\/?$/.test(s.cwd), n = home ? "~" : base(s.cwd);
-  const twin = all.some(o => o !== s && o.cwd === s.cwd);
-  return twin ? n + " " + (s.name || "").split("-").pop() : n;
+  const twins = all.filter(o => o.cwd === s.cwd);  // aynı klasörde birden fazla oturum: açılış sırasıyla 1, 2…
+  return twins.length > 1 ? n + " " + (twins.indexOf(s) + 1) : n;
 }
 
 const WORDS = { work: "Çalışıyor", ask: "Soru var", done: "Bitti", sleep: "Uyuyor" };
